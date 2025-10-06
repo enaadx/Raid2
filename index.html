@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تدريب القراءة – كلمات ثلاثية</title>
+<style>
+  :root{
+    --bg:#f7f7fb; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --ok:#16a34a; --bad:#dc2626; --brand:#0ea5e9; --track:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:system-ui, -apple-system, "Segoe UI", Roboto, "Noto Kufi Arabic", "Noto Sans Arabic", Arial, sans-serif;
+  }
+
+  /* ===== Fixed performance bar ===== */
+  .bar{
+    position:sticky; top:0; z-index:10; background:var(--card); border-bottom:1px solid var(--track);
+    padding:8px 12px;
+  }
+  .bar-grid{
+    display:grid; grid-template-columns: 1fr auto auto; gap:10px; align-items:center;
+  }
+  .track{
+    position:relative; height:14px; background:var(--track); border-radius:999px; overflow:hidden;
+  }
+  .fill{position:absolute; inset-inline-start:0; top:0; height:100%; background:linear-gradient(90deg,#22c55e,#0ea5e9); width:0%;}
+  .rabbit{
+    position:absolute; top:-14px; transform:translateX(-50%); font-size:22px; transition:left .35s ease;
+  }
+  .stars{font-size:18px}
+  .stars .count{font-weight:700; margin-inline:6px}
+  .score-chip{
+    padding:4px 8px; border-radius:999px; background:#eef6ff; color:#05598a; font-weight:600; font-size:13px;
+    border:1px solid #d5eafe;
+  }
+
+  /* ===== App layout ===== */
+  .wrap{max-width:920px; margin:14px auto; padding:12px}
+  .card{
+    background:var(--card); border:1px solid var(--track); border-radius:14px; padding:16px;
+    box-shadow:0 10px 18px rgba(0,0,0,.04);
+  }
+  h1{margin:.2rem 0 1rem; font-size:20px}
+  .meta{color:var(--muted); font-size:14px; margin-bottom:10px}
+  .qtype{font-size:13px; color:#0b6b46; background:#e9fdf3; border:1px solid #c8f3de; padding:4px 8px; border-radius:8px; display:inline-block}
+
+  .prompt{
+    font-size:30px; text-align:center; margin:10px 0 14px; font-weight:800; letter-spacing:.5px;
+  }
+  .subprompt{font-size:15px; text-align:center; color:var(--muted); margin-top:-6px; margin-bottom:12px}
+
+  .grid{
+    display:grid; gap:10px;
+  }
+  @media (min-width:660px){
+    .grid.cols-2{grid-template-columns: 1fr 1fr;}
+    .grid.cols-3{grid-template-columns: repeat(3,1fr);}
+  }
+
+  .btn{
+    appearance:none; border:1px solid var(--track); background:#fff; padding:10px 12px; border-radius:10px;
+    font-size:20px; cursor:pointer; transition:.15s; text-align:center; user-select:none;
+  }
+  .btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn.ok{background:#e9fdf3; border-color:#c8f3de}
+  .btn.bad{background:#ffefef; border-color:#ffd3d3}
+
+  .choices .btn{font-size:22px; padding:12px}
+  .kbd{
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:8px
+  }
+  .key{
+    min-width:46px; padding:10px; border-radius:10px; border:1px solid var(--track); background:#fff; font-size:22px; cursor:pointer
+  }
+  .answer{
+    display:flex; gap:8px; justify-content:center; align-items:center; flex-wrap:wrap; min-height:46px; padding:8px; margin-top:6px;
+    background:#f4f6f9; border:1px dashed #d8dde6; border-radius:12px; font-size:24px; font-weight:700;
+  }
+  .ghost{opacity:.4}
+  .badge{
+    font-size:12px; padding:3px 8px; border-radius:999px; background:#f1f5f9; border:1px solid #e5e7eb; color:#334155
+  }
+  .emoji{font-size:44px; text-align:center}
+
+  .footer{
+    display:flex; gap:10px; justify-content:space-between; align-items:center; margin-top:12px
+  }
+  .next{
+    background:var(--brand); color:#fff; border:none; padding:10px 16px; border-radius:10px; font-size:16px; font-weight:700; cursor:pointer;
+  }
+  .next:disabled{opacity:.5; cursor:not-allowed}
+  .result{
+    font-weight:700; font-size:14px;
+  }
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- ===== Performance bar with rabbit ===== -->
+<div class="bar">
+  <div class="bar-grid">
+    <div class="track" id="track">
+      <div class="fill" id="fill"></div>
+      <div class="rabbit" id="rabbit" style="left:0%">🐰</div>
+    </div>
+    <div class="stars">⭐ <span class="count" id="stars">0</span></div>
+    <div class="score-chip" id="chip">سؤال 1 / 25</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <h1>تدريب القراءة – كلمات ثلاثية</h1>
+    <div class="meta">اختر أو كوّن الإجابة الصحيحة. عند <b>الصح</b> تحصل على ⭐ ويتقدّم الأرنب؛ وعند <b>الخطأ</b> تُفقد ⭐ ويتراجع الأرنب.</div>
+
+    <div class="qtype" id="qtype">—</div>
+    <div class="prompt" id="prompt">—</div>
+    <div class="subprompt" id="subprompt"></div>
+
+    <div id="content"></div>
+
+    <div class="footer">
+      <div class="result" id="result"></div>
+      <button class="next" id="nextBtn" disabled>التالي ⟵</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ========= Data ========= */
+const WORDS = [
+  {w:"أسد", img:"🦁"},
+  {w:"نمر", img:"🐯"},
+  {w:"قط",  img:"🐱"},
+  {w:"كلب", img:"🐶"},
+  {w:"سمك", img:"🐟"},
+  {w:"طير", img:"🐦"},
+  {w:"بيت", img:"🏠"},
+  {w:"شمس", img:"☀️"},
+  {w:"قمر", img:"🌙"},
+  {w:"ورد", img:"🌹"},
+  {w:"نحل", img:"🐝"},
+  {w:"نور", img:"💡"},
+].filter(x => x.w.length === 3); // تأكيد ثلاثية
+
+const TYPES = [
+  // 1 يرى كلمة متصلة ويقسم حروفها
+  {id:1, label:"قسّم حروف الكلمة المتصلة"},
+  // 2 كلمة مقسّمة ويوصل حروفها
+  {id:2, label:"وصل الحروف لتكوين الكلمة"},
+  // 3 كلمة متصلة ويختار حروفها المنفصلة (اختيار)
+  {id:3, label:"اختر الحروف المنفصلة للكلمة"},
+  // 4 تظهر ثم تختفي ويكتبها (كيبورد)
+  {id:4, label:"تذكر الكلمة واكتبها من الذاكرة"},
+  // 5 يشوف صورة ويكتب اسمها (كيبورد)
+  {id:5, label:"اكتب اسم الصورة"},
+  // 6 يوصل الكلمة مع صورتها (اختيار)
+  {id:6, label:"اختر الصورة المطابقة للكلمة"},
+  // 7 يكرر ترتيب الحروف 5 مرات
+  {id:7, label:"رتّب حروف الكلمة ٥ مرات"},
+  // 8 يميز الخطأ بين كلمتين (صحيح/مخلوطة)
+  {id:8, label:"اختر الكلمة الصحيحة"},
+  // 9 تصنيف كلمات تبدأ بحرف معيّن
+  {id:9, label:"صنّف الكلمات حسب الحرف الأول"},
+];
+
+/* ========= Helpers ========= */
+const rand = (n)=>Math.floor(Math.random()*n);
+const choice = (arr)=>arr[rand(arr.length)];
+const shuffle = (arr)=>arr.map(v=>[v,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+const uniq = (arr)=>[...new Set(arr)];
+const lettersOf = (w)=>w.split(""); // حروف كما هي
+const makeKeyboardLetters = (need) =>{
+  // اجمع حروف عشوائية من كلمات أخرى حتى يصير 6 أحرف
+  let pool = uniq(need);
+  let flat = uniq(WORDS.flatMap(x=>lettersOf(x.w)));
+  while(pool.length < 6){
+    const c = choice(flat);
+    if(!pool.includes(c)) pool.push(c);
+  }
+  return shuffle(pool).slice(0,6);
+};
+const wrongPermutation = (w)=>{
+  const arr = lettersOf(w);
+  // بدّل موضعين لضمان كلمة خاطئة بنفس الحروف
+  if(arr.length<2) return w;
+  let i=0, j=1;
+  [arr[i], arr[j]] = [arr[j], arr[i]];
+  const s = arr.join("");
+  return s===w ? arr.reverse().join("") : s;
+};
+
+/* ========= State ========= */
+let qIndex = 0, stars = 0, correctCount = 0, wrongCount = 0;
+const TOTAL = 25;
+let QUESTIONS = []; // {type, word, payload...}
+let pendingOk = false;
+
+/* ========= Build 25 questions ========= */
+function buildQuestions(){
+  const qs = [];
+  // وزّع الأنواع مع تنويع الكلمات
+  const typeOrder = [
+    1,2,3,4,5,6,7,8,9,
+    1,2,3,4,5,6,8,9,
+    1,2,3,4,6,8,9
+  ]; // = 25
+  for(const t of typeOrder){
+    const w = choice(WORDS);
+    qs.push({type:t, word:w});
+  }
+  return qs;
+}
+
+/* ========= UI references ========= */
+const qtypeEl = document.getElementById("qtype");
+const promptEl = document.getElementById("prompt");
+const subpromptEl = document.getElementById("subprompt");
+const contentEl = document.getElementById("content");
+const nextBtn = document.getElementById("nextBtn");
+const resultEl = document.getElementById("result");
+const starsEl = document.getElementById("stars");
+const chipEl = document.getElementById("chip");
+const rabbitEl = document.getElementById("rabbit");
+const fillEl = document.getElementById("fill");
+
+/* ========= Performance bar update ========= */
+function updateBar(){
+  const net = Math.max(0, correctCount - wrongCount);
+  const pct = Math.min(100, (net / TOTAL) * 100);
+  rabbitEl.style.left = pct + "%";
+  fillEl.style.width = pct + "%";
+  starsEl.textContent = Math.max(0, stars);
+  chipEl.textContent = `سؤال ${Math.min(TOTAL, qIndex+1)} / ${TOTAL}`;
+}
+
+/* ========= Feedback ========= */
+function mark(correct, explanation=""){
+  if(pendingOk) return; // أمنع التكرار
+  pendingOk = true;
+  if(correct){
+    stars += 1; correctCount += 1;
+    resultEl.textContent = "✔️ أحسنت!"; resultEl.style.color = "var(--ok)";
+  }else{
+    stars = Math.max(0, stars - 1); wrongCount += 1;
+    resultEl.textContent = "✖️ حاول مرة أخرى.."; resultEl.style.color = "var(--bad)";
+  }
+  updateBar();
+  nextBtn.disabled = false;
+  if(explanation){
+    const span = document.createElement("span");
+    span.className="muted";
+    span.textContent = " – " + explanation;
+    resultEl.appendChild(span);
+  }
+}
+
+/* ========= Renderers for each type ========= */
+function clearUI(){
+  contentEl.innerHTML = "";
+  resultEl.textContent = "";
+  nextBtn.disabled = true;
+  pendingOk = false;
+}
+
+function renderType1(word){
+  // يرى كلمة متصلة ويقسّم حروفها (اختيار حروف بالترتيب)
+  qtypeEl.textContent = TYPES.find(t=>t.id===1).label;
+  promptEl.textContent = word.w;
+  subpromptEl.textContent = "اضغط الحروف بالترتيب لتقسيمها";
+  const need = lettersOf(word.w);
+  const kletters = makeKeyboardLetters(need);
+  const ans = [];
+  const answerBox = document.createElement("div"); answerBox.className="answer"; contentEl.appendChild(answerBox);
+  const kbd = document.createElement("div"); kbd.className="kbd"; contentEl.appendChild(kbd);
+  kletters.forEach(l=>{
+    const b = document.createElement("button"); b.className="key"; b.textContent = l;
+    b.onclick = ()=>{
+      if(ans.length<3){ ans.push(l); answerBox.textContent = ans.join(" "); }
+      if(ans.length===3){
+        const ok = ans.join("")===need.join("");
+        mark(ok, ok?"تم التقسيم الصحيح":"الحروف ليست بالترتيب");
+      }
+    };
+    kbd.appendChild(b);
+  });
+}
+
+function renderType2(word){
+  // كلمة مقسمة ويوصل حروفها (كيبورد 6 حروف لبناء كلمة)
+  qtypeEl.textContent = TYPES.find(t=>t.id===2).label;
+  promptEl.textContent = lettersOf(word.w).join(" ");
+  subpromptEl.textContent = "كوّن الكلمة الصحيحة بترتيب الحروف";
+  const need = lettersOf(word.w);
+  const kletters = makeKeyboardLetters(need);
+  const answerBox = document.createElement("div"); answerBox.className="answer"; contentEl.appendChild(answerBox);
+  const kbd = document.createElement("div"); kbd.className="kbd"; contentEl.appendChild(kbd);
+
+  const ans=[];
+  kletters.forEach(l=>{
+    const b=document.createElement("button"); b.className="key"; b.textContent=l;
+    b.onclick=()=>{
+      if(ans.length<3){ ans.push(l); answerBox.textContent = ans.join(""); }
+      if(ans.length===3){
+        const ok = ans.join("")===need.join("");
+        mark(ok, ok?"وصل صحيح":"جرّب ترتيبًا آخر");
+      }
+    };
+    kbd.appendChild(b);
+  });
+}
+
+function renderType3(word){
+  // كلمة متصلة ويختار حروفها المنفصلة (اختيار متعدد 3 أزرار صحيحة بين 6)
+  qtypeEl.textContent = TYPES.find(t=>t.id===3).label;
+  promptEl.textContent = word.w;
+  subpromptEl.textContent = "اختر الحروف الصحيحة المكوِّنة للكلمة";
+  const need = uniq(lettersOf(word.w));
+  let pool = makeKeyboardLetters(need);
+  // قائمة اختيارات كبطاقات (اضغط لتفعيل/تعطيل)
+  const grid = document.createElement("div"); grid.className="grid cols-3 choices"; contentEl.appendChild(grid);
+  const picked=new Set();
+  pool.forEach(l=>{
+    const btn=document.createElement("button"); btn.className="btn"; btn.textContent=l;
+    btn.onclick=()=>{
+      if(picked.has(l)){ picked.delete(l); btn.classList.remove("ok"); }
+      else{ picked.add(l); btn.classList.add("ok"); }
+      // عند اختيار 3 حروف قيّم الإجابة
+      if(picked.size===need.length){
+        const choiceArr=[...picked].sort().join("");
+        const needArr=need.slice().sort().join("");
+        const ok = choiceArr===needArr;
+        mark(ok, ok?"حروف صحيحة":"هناك حرف غير صحيح");
+      }
+    };
+    grid.appendChild(btn);
+  });
+}
+
+function renderType4(word){
+  // تظهر الكلمة ثم تختفي ويكتبها (كيبورد)
+  qtypeEl.textContent = TYPES.find(t=>t.id===4).label;
+  promptEl.textContent = word.w;
+  subpromptEl.textContent = "أمعن النظر… ستختفي بعد ثانيتين ثم اكتبها";
+  // بعد مهلة نخفي ونظهر لوحة المفاتيح
+  setTimeout(()=>{
+    promptEl.textContent = "— — —";
+    subpromptEl.textContent = "اكتب الكلمة من ذاكرتك";
+    const need = lettersOf(word.w);
+    const kletters = makeKeyboardLetters(need);
+    const answerBox = document.createElement("div"); answerBox.className="answer"; contentEl.appendChild(answerBox);
+    const kbd = document.createElement("div"); kbd.className="kbd"; contentEl.appendChild(kbd);
+    const ans=[];
+    kletters.forEach(l=>{
+      const b=document.createElement("button"); b.className="key"; b.textContent=l;
+      b.onclick=()=>{
+        if(ans.length<3){ ans.push(l); answerBox.textContent=ans.join(""); }
+        if(ans.length===3){
+          const ok = ans.join("")===need.join("");
+          mark(ok, ok?"ذاكرة ممتازة":"ليست مطابقة");
+        }
+      };
+      kbd.appendChild(b);
+    });
+  }, 1600);
+}
+
+function renderType5(word){
+  // يشوف صورة ويكتب اسمها (كيبورد)
+  qtypeEl.textContent = TYPES.find(t=>t.id===5).label;
+  promptEl.innerHTML = `<span class="emoji">${word.img||"🖼️"}</span>`;
+  subpromptEl.textContent = "اكتب اسم الصورة من ٣ حروف";
+  const need = lettersOf(word.w);
+  const kletters = makeKeyboardLetters(need);
+  const answerBox = document.createElement("div"); answerBox.className="answer"; contentEl.appendChild(answerBox);
+  const kbd = document.createElement("div"); kbd.className="kbd"; contentEl.appendChild(kbd);
+  const ans=[];
+  kletters.forEach(l=>{
+    const b=document.createElement("button"); b.className="key"; b.textContent=l;
+    b.onclick=()=>{
+      if(ans.length<3){ ans.push(l); answerBox.textContent=ans.join(""); }
+      if(ans.length===3){
+        const ok=ans.join("")===need.join("");
+        mark(ok, ok?"مطابقة للصورة":"جرب حرفًا آخر");
+      }
+    };
+    kbd.appendChild(b);
+  });
+}
+
+function renderType6(word){
+  // وصل الكلمة مع الصورة: نعرض 3 صور واحدة صحيحة
+  qtypeEl.textContent = TYPES.find(t=>t.id===6).label;
+  promptEl.textContent = word.w;
+  subpromptEl.textContent = "اختر الصورة المطابقة";
+  let picks = [word];
+  while(picks.length<3){
+    const cand = choice(WORDS);
+    if(!picks.find(x=>x.w===cand.w)) picks.push(cand);
+  }
+  picks = shuffle(picks);
+  const grid = document.createElement("div"); grid.className="grid cols-3 choices"; contentEl.appendChild(grid);
+  picks.forEach(it=>{
+    const btn=document.createElement("button"); btn.className="btn"; btn.innerHTML=`<div class="emoji">${it.img||"🖼️"}</div><div class="badge">${it.w}</div>`;
+    btn.onclick=()=> mark(it.w===word.w, it.w===word.w?"اختيار صحيح":"هذه ليست الكلمة");
+    grid.appendChild(btn);
+  });
+}
+
+function renderType7(word){
+  // يكرر ترتيب الحروف 5 مرات
+  qtypeEl.textContent = TYPES.find(t=>t.id===7).label;
+  promptEl.textContent = word.w;
+  subpromptEl.textContent = "اضغط الحروف بالترتيب الصحيح ٥ مرات";
+  const need = lettersOf(word.w);
+  const kletters = makeKeyboardLetters(need);
+  const answerBox = document.createElement("div"); answerBox.className="answer"; contentEl.appendChild(answerBox);
+  const kbd = document.createElement("div"); kbd.className="kbd"; contentEl.appendChild(kbd);
+
+  let cycle=0; let step=[];
+  const status = document.createElement("div"); status.className="subprompt"; status.textContent="0 / 5"; contentEl.appendChild(status);
+
+  function resetStep(){ step=[]; answerBox.textContent=""; }
+
+  kletters.forEach(l=>{
+    const b=document.createElement("button"); b.className="key"; b.textContent=l;
+    b.onclick=()=>{
+      step.push(l); answerBox.textContent=step.join("");
+      if(step.length===3){
+        if(step.join("")===need.join("")){
+          cycle++; status.textContent = cycle+" / 5";
+          if(cycle>=5){ mark(true,"ممتاز!"); }
+          resetStep();
+        }else{
+          mark(false,"خطأ في الترتيب"); // يحتسب خطأ وينتهي السؤال
+        }
+      }
+    };
+    kbd.appendChild(b);
+  });
+}
+
+function renderType8(word){
+  // ميّز الخطأ: أسد / أدس (تبديل)
+  qtypeEl.textContent = TYPES.find(t=>t.id===8).label;
+  promptEl.textContent = "اختر الكلمة الصحيحة";
+  const wrong = wrongPermutation(word.w);
+  const opts = shuffle([word.w, wrong]);
+  const grid = document.createElement("div"); grid.className="grid cols-2 choices"; contentEl.appendChild(grid);
+  opts.forEach(txt=>{
+    const btn=document.createElement("button"); btn.className="btn"; btn.textContent=txt;
+    btn.onclick=()=> mark(txt===word.w, txt===word.w?"صحيحة":"هذه الكلمة حروفها غير مرتبة");
+    grid.appendChild(btn);
+  });
+  subpromptEl.textContent = `هل "${word.w}" أم "${wrong}"؟`;
+}
+
+function renderType9(){
+  // تصنيف كلمات تبدأ بحرف محدد
+  qtypeEl.textContent = TYPES.find(t=>t.id===9).label;
+  const pool = shuffle(WORDS).slice(6);
+  const target = choice(pool).w[0]; // أول حرف
+  promptEl.textContent = `اختر الكلمات التي تبدأ بالحرف: ${target}`;
+  subpromptEl.textContent = "يمكن اختيار أكثر من كلمة";
+  const grid = document.createElement("div"); grid.className="grid cols-3 choices"; contentEl.appendChild(grid);
+  const picked = new Set();
+  pool.forEach(it=>{
+    const btn=document.createElement("button"); btn.className="btn"; btn.textContent=it.w;
+    btn.onclick=()=>{
+      if(picked.has(it.w)){ picked.delete(it.w); btn.classList.remove("ok"); }
+      else{ picked.add(it.w); btn.classList.add("ok"); }
+    };
+    grid.appendChild(btn);
+  });
+  // زر تحقق صغير
+  const check = document.createElement("button"); check.className="btn"; check.textContent="تحقق";
+  check.style.marginTop="8px";
+  check.onclick=()=>{
+    const gold = pool.filter(x=>x.w[0]===target).map(x=>x.w).sort().join("|");
+    const yours = [...picked].sort().join("|");
+    const ok = gold===yours;
+    mark(ok, ok?"تصنيف صحيح":"يوجد نقص/زيادة في الاختيارات");
+  };
+  contentEl.appendChild(check);
+}
+
+/* ========= Flow ========= */
+function renderCurrent(){
+  clearUI();
+  const {type, word} = QUESTIONS[qIndex];
+  qtypeEl.textContent = TYPES.find(t=>t.id===type).label;
+  switch(type){
+    case 1: renderType1(word); break;
+    case 2: renderType2(word); break;
+    case 3: renderType3(word); break;
+    case 4: renderType4(word); break;
+    case 5: renderType5(word); break;
+    case 6: renderType6(word); break;
+    case 7: renderType7(word); break;
+    case 8: renderType8(word); break;
+    case 9: renderType9(); break;
+  }
+  updateBar();
+}
+
+nextBtn.addEventListener("click", ()=>{
+  if(qIndex < TOTAL-1){
+    qIndex++;
+    renderCurrent();
+  }else{
+    // نهاية
+    clearUI();
+    promptEl.textContent = "انتهى التدريب 🎉";
+    subpromptEl.textContent = "";
+    const summary = document.createElement("div"); summary.className="meta";
+    summary.innerHTML = `النتيجة النهائية: <b>${Math.max(0, correctCount - wrongCount)}</b> / ${TOTAL} (نجومك: <b>${stars}</b>)`;
+    contentEl.appendChild(summary);
+    nextBtn.disabled = true;
+  }
+});
+
+/* ========= Init ========= */
+QUESTIONS = buildQuestions();
+renderCurrent();
+</script>
+</body>
+</html>
